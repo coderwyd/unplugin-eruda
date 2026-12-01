@@ -1,1 +1,130 @@
 # unplugin-eruda
+
+English | [中文](./README.zh-CN.md)
+
+Inject the [eruda](https://github.com/liriliri/eruda) mobile debugger into your HTML with multi-CDN fallback loading — one plugin for Vite and Rsbuild/Rspack, powered by [unplugin](https://github.com/unjs/unplugin).
+
+## Features
+
+- **Multi-CDN resilience**: a CDN that errors, times out (default 3s), or loads without defining `window.eruda` counts as failed. When every CDN fails it warns and resets the init guard so a later injection can retry.
+- **Timezone-aware CDN order**: CDNs are tried one by one; with the default list the runtime picks the best first CDN by timezone — npmmirror in China, jsDelivr elsewhere. Custom `cdns` are always used in the given order.
+- **Double-init guard**: `window.__ERUDA_INITED__` ensures eruda is only initialized once.
+- **Deferred loading**: runs after `DOMContentLoaded` via `requestIdleCallback` (falls back to `setTimeout`), never blocking page rendering.
+- **Production-safe**: injected in dev by default, never in production builds; `enabled` gives you per-environment control.
+- **Cross bundler**: Vite, Rsbuild and Rspack (built-in HtmlRspackPlugin).
+- **Latest by default**: CDN urls resolve the newest eruda release; pin a version with the `version` option.
+
+## Install
+
+```bash
+pnpm add -D unplugin-eruda
+# npm i -D unplugin-eruda / yarn add -D unplugin-eruda
+```
+
+ESM-only package (`"type": "module"`): import it from ESM configs (`vite.config.ts`, `rsbuild.config.js` with `"type": "module"`, etc.).
+
+## Usage
+
+### Vite
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite'
+import eruda from 'unplugin-eruda'
+
+export default defineConfig({
+  plugins: [eruda.vite()],
+})
+```
+
+Injected by `vite dev`, skipped by default for `vite build`.
+
+### Rsbuild / Rspack
+
+In Rsbuild, add the Rspack adapter via `tools.rspack` (Rspack's built-in HtmlRspackPlugin is picked up automatically):
+
+```js
+// rsbuild.config.js
+import { defineConfig } from '@rsbuild/core'
+import eruda from 'unplugin-eruda'
+
+export default defineConfig(({ envMode }) => ({
+  tools: {
+    rspack: {
+      plugins: [
+        // inject for dev / test / pre, skip for prod
+        eruda.rspack({ enabled: envMode !== 'prod' }),
+      ],
+    },
+  },
+}))
+```
+
+For a plain Rspack project, put `eruda.rspack()` in the `plugins` array (works together with `@rspack/core`'s `HtmlRspackPlugin`).
+
+### Unsupported bundlers
+
+webpack is not supported (the rspack adapter injects through HtmlRspackPlugin's `getCompilationHooks`). Rollup / esbuild / rolldown have no standard HTML output pipeline, so this plugin does not inject for them (those adapters are no-ops). Open an issue if you need them.
+
+## Options
+
+| Option        | Type                          | Default                      | Description                                                                                                                            |
+| ------------- | ----------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`     | `boolean \| (ctx) => boolean` | `(ctx) => ctx.dev`           | Whether to inject. `ctx` contains `mode` (current mode) and `dev` (dev server session). Default: dev only, never in production builds. |
+| `version`     | `string`                      | `"latest"`                   | eruda version used to build the default CDN list. Pin it (e.g. `"3.4.3"`) for reproducible loads. Ignored when `cdns` is set.          |
+| `cdns`        | `string[]`                    | npmmirror → jsDelivr → unpkg | eruda script urls. Custom lists are used exactly as given.                                                                             |
+| `timeout`     | `number`                      | `3000`                       | Per-CDN load timeout in milliseconds; on timeout the next CDN is tried.                                                                |
+| `idleTimeout` | `number`                      | `2000`                       | `timeout` argument of `requestIdleCallback` in milliseconds.                                                                           |
+
+Default CDN list (eruda only ships `eruda.js`; all three formats verified live). At runtime the first two entries are swapped outside China timezones (`Asia/Shanghai` etc., detected via `Intl.DateTimeFormat`), so overseas users start with jsDelivr instead of npmmirror:
+
+- `https://registry.npmmirror.com/eruda/latest/files/eruda.js`
+- `https://cdn.jsdelivr.net/npm/eruda@latest/eruda.js`
+- `https://unpkg.com/eruda/eruda.js` (unpkg has no `latest` dist-tag; the versionless url always serves the newest release)
+
+Example — custom CDNs and environments:
+
+```ts
+eruda.vite({
+  enabled: (ctx) => ['dev', 'test', 'pre'].includes(ctx.mode),
+  version: '3.4.3', // pin instead of "latest"
+  cdns: ['https://cdn.internal/eruda.js', 'https://unpkg.com/eruda/eruda.js'],
+  timeout: 5000,
+})
+```
+
+## Runtime behavior
+
+The injected inline script:
+
+1. checks the `window.__ERUDA_INITED__` guard to avoid double init;
+2. waits for `DOMContentLoaded`, then defers through `requestIdleCallback(fn, { timeout: idleTimeout })` (or `setTimeout` when unsupported);
+3. tries each CDN in order with a per-CDN `timeout` (with the default list, the first two entries are reordered by timezone first): a `<script>` that errors or exceeds `timeout` is removed and the next CDN is tried;
+4. a `<script>` that errors, times out, or loads without defining `window.eruda` counts as failed; when every CDN fails it warns via `console.warn` and resets the guard;
+5. calls `window.eruda.init()` once loaded.
+
+## Playground
+
+The `playground/` directory contains manually verifiable examples (not published to npm; the package `files` whitelist only includes `dist`):
+
+```bash
+pnpm install
+pnpm --filter playground-vite dev      # Vite example (vp dev)
+pnpm --filter playground-rsbuild dev   # Rsbuild example
+pnpm --filter playground-rsbuild build # production build: not injected by default
+```
+
+## Development
+
+This package is built with [Vite+](https://viteplus.dev) (`vp` CLI):
+
+```bash
+pnpm install
+pnpm exec vp check   # lint + type check
+pnpm exec vp test    # vitest unit tests (incl. @rspack/core integration tests)
+pnpm exec vp pack    # tsdown library build: ESM + type declarations
+```
+
+## License
+
+MIT

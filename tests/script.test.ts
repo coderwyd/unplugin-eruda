@@ -1,0 +1,96 @@
+import { describe, expect, test } from 'vite-plus/test'
+import { getDefaultCdns, getErudaScript, resolveOptions } from '../src/script.ts'
+
+describe('getDefaultCdns', () => {
+  test('returns npmmirror -> jsdelivr -> unpkg resolving the latest release', () => {
+    expect(getDefaultCdns('latest')).toEqual([
+      'https://registry.npmmirror.com/eruda/latest/files/eruda.js',
+      'https://cdn.jsdelivr.net/npm/eruda@latest/eruda.js',
+      'https://unpkg.com/eruda/eruda.js',
+    ])
+  })
+
+  test('pins the given version (unpkg has no latest dist-tag, others match)', () => {
+    expect(getDefaultCdns('3.4.3')).toEqual([
+      'https://registry.npmmirror.com/eruda/3.4.3/files/eruda.js',
+      'https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js',
+      'https://unpkg.com/eruda@3.4.3/eruda.js',
+    ])
+  })
+})
+
+describe('resolveOptions', () => {
+  test('applies defaults', () => {
+    expect(resolveOptions()).toEqual({
+      version: 'latest',
+      cdns: getDefaultCdns('latest'),
+      timeout: 3000,
+      idleTimeout: 2000,
+    })
+  })
+
+  test('custom version feeds the default cdn list', () => {
+    const resolved = resolveOptions({ version: '2.11.0' })
+    expect(resolved.cdns[0]).toContain('eruda/2.11.0/')
+    expect(resolved.cdns[1]).toContain('eruda@2.11.0/')
+    expect(resolved.cdns[2]).toContain('eruda@2.11.0/')
+  })
+
+  test('custom cdns replace the default list', () => {
+    const cdns = ['https://example.com/eruda.js']
+    expect(resolveOptions({ cdns }).cdns).toEqual(cdns)
+  })
+})
+
+describe('getErudaScript', () => {
+  test('contains the double-init guard and eruda.init()', () => {
+    const script = getErudaScript()
+    expect(script).toContain('window.__ERUDA_INITED__')
+    expect(script).toContain('window.eruda.init()')
+    expect(script).toContain('requestIdleCallback')
+    expect(script).toContain('DOMContentLoaded')
+  })
+
+  test('embeds the default cdn list in order', () => {
+    const script = getErudaScript()
+    const npmmirror = script.indexOf('https://registry.npmmirror.com/eruda/latest/files/eruda.js')
+    const jsdelivr = script.indexOf('https://cdn.jsdelivr.net/npm/eruda@latest/eruda.js')
+    const unpkg = script.indexOf('https://unpkg.com/eruda/eruda.js')
+    expect(npmmirror).toBeGreaterThan(-1)
+    expect(jsdelivr).toBeGreaterThan(npmmirror)
+    expect(unpkg).toBeGreaterThan(jsdelivr)
+  })
+
+  test('tries cdns one by one with a per-cdn timeout', () => {
+    const script = getErudaScript({ timeout: 5000 })
+    expect(script).toContain('tryLoad(0)')
+    expect(script).toContain('tryLoad(index + 1)')
+    expect(script).toContain('}, 5000);')
+  })
+
+  test('reorders the default cdn list by timezone at runtime', () => {
+    const script = getErudaScript()
+    expect(script).toContain('isChinaTimezone')
+    expect(script).toContain('Intl.DateTimeFormat().resolvedOptions().timeZone')
+    expect(script).toContain('Asia\\/(Shanghai|Urumqi|Chongqing|Harbin|Kashgar)|PRC')
+    // swaps the first two entries outside China timezones
+    expect(script).toContain('cdns[0] = cdns[1]')
+  })
+
+  test('custom cdns are used as-is, without timezone reordering', () => {
+    const script = getErudaScript({ cdns: ['https://cdn.internal/eruda.js'] })
+    expect(script).not.toContain('isChinaTimezone')
+    expect(script).not.toContain('cdns[0] = cdns[1]')
+  })
+
+  test('embeds custom idleTimeout', () => {
+    const script = getErudaScript({ idleTimeout: 4000 })
+    expect(script).toContain('requestIdleCallback(fn, { timeout: 4000 })')
+  })
+
+  test('embeds custom cdn list', () => {
+    const script = getErudaScript({ cdns: ['https://cdn.internal/eruda.js'] })
+    expect(script).toContain('var cdns = ["https://cdn.internal/eruda.js"];')
+    expect(script).not.toContain('jsdelivr')
+  })
+})

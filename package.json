@@ -1,0 +1,60 @@
+{
+  "name": "unplugin-eruda",
+  "version": "0.1.0",
+  "description": "Inject the eruda mobile debugger into HTML with multi-CDN fallback loading. Works with Vite and Rsbuild/Rspack via unplugin.",
+  "keywords": [
+    "eruda",
+    "mobile-debug",
+    "rsbuild",
+    "rspack",
+    "rspack-plugin",
+    "unplugin",
+    "vite",
+    "vite-plugin"
+  ],
+  "homepage": "https://github.com/coderwyd/unplugin-eruda",
+  "author": "Donny Wang <donny526@outlook.com> (https://github.com/coderwyd/)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coderwyd/unplugin-eruda.git"
+  },
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "check:fix": "vp check --fix",
+    "dev": "vp pack --watch",
+    "prepublishOnly": "vp run build",
+    "release": "bumpp",
+    "test": "vp test"
+  },
+  "dependencies": {
+    "unplugin": "^3.7.0"
+  },
+  "devDependencies": {
+    "@rspack/core": "^2.3.4",
+    "@types/node": "^26.6.5",
+    "bumpp": "catalog:",
+    "typescript": "^7.0.2",
+    "vite-plus": "catalog:"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "download"
+    }
+  }
+}

@@ -1,0 +1,160 @@
+import type { ErudaOptions, ResolvedErudaOptions } from './options.ts'
+
+export const DEFAULT_VERSION = 'latest'
+export const DEFAULT_TIMEOUT = 3_000
+export const DEFAULT_IDLE_TIMEOUT = 2_000
+
+/**
+ * Default CDN list for a given eruda version: npmmirror -> jsdelivr -> unpkg.
+ * The injected runtime swaps the first two entries outside China timezones,
+ * so overseas users start with jsDelivr instead of npmmirror.
+ *
+ * Verified URL formats (the eruda package only ships `eruda.js`; jsDelivr's
+ * `eruda.min.js` relies on jsDelivr auto-minification):
+ * - npmmirror: `registry.npmmirror.com/eruda/<version>/files/eruda.js`
+ *   (`latest` resolves to the newest release)
+ * - jsDelivr: `cdn.jsdelivr.net/npm/eruda@<version>/eruda.js`
+ *   (`@latest` resolves to the newest release)
+ * - unpkg: does not support the `latest` dist-tag or semver ranges; the
+ *   versionless URL always serves the newest release.
+ */
+export function getDefaultCdns(version: string): string[] {
+  return [
+    `https://registry.npmmirror.com/eruda/${version}/files/eruda.js`,
+    `https://cdn.jsdelivr.net/npm/eruda@${version}/eruda.js`,
+    version === 'latest'
+      ? 'https://unpkg.com/eruda/eruda.js'
+      : `https://unpkg.com/eruda@${version}/eruda.js`,
+  ]
+}
+
+export function resolveOptions(options: ErudaOptions = {}): ResolvedErudaOptions {
+  const version = options.version ?? DEFAULT_VERSION
+  return {
+    version,
+    cdns: options.cdns && options.cdns.length > 0 ? options.cdns : getDefaultCdns(version),
+    timeout: options.timeout ?? DEFAULT_TIMEOUT,
+    idleTimeout: options.idleTimeout ?? DEFAULT_IDLE_TIMEOUT,
+  }
+}
+
+/**
+ * Runtime snippet: swap the first two CDN entries outside China timezones
+ * (China: npmmirror first, elsewhere: jsDelivr first). Only used with the
+ * default CDN list; custom `cdns` always keep their given order.
+ */
+function timezoneReorderSnippet(): string {
+  return `
+  function isChinaTimezone() {
+    try {
+      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      return /^(Asia\\/(Shanghai|Urumqi|Chongqing|Harbin|Kashgar)|PRC)$/i.test(tz || '');
+    } catch (e) {
+      return false;
+    }
+  }
+  if (!isChinaTimezone()) {
+    var first = cdns[0];
+    cdns[0] = cdns[1];
+    cdns[1] = first;
+  }`
+}
+
+/**
+ * Generate the inline runtime script injected into HTML.
+ *
+ * Runtime behavior:
+ * 1. Guards against double init via `window.__ERUDA_INITED__`.
+ * 2. With the default CDN list, reorders the first two entries by timezone:
+ *    China timezones (Asia/Shanghai etc.) try npmmirror first, everyone
+ *    else tries jsDelivr first. Custom `cdns` keep their given order.
+ * 3. Tries each CDN in order with a per-CDN `timeout`; falls through on
+ *    error/timeout, and also when the script loaded but `window.eruda`
+ *    is missing. Warns and resets the guard when every CDN failed.
+ * 4. Calls `window.eruda.init()` once loaded.
+ * 5. Deferred: runs after DOMContentLoaded through `requestIdleCallback`
+ *    (falls back to `setTimeout`) so it never blocks rendering.
+ */
+export function getErudaScript(options: ErudaOptions = {}): string {
+  const { cdns, timeout, idleTimeout } = resolveOptions(options)
+  const useDefaultCdns = !options.cdns || options.cdns.length === 0
+  return `
+(function () {
+  if (window.__ERUDA_INITED__) return;
+  window.__ERUDA_INITED__ = true;
+  var cdns = ${JSON.stringify(cdns)};${useDefaultCdns ? timezoneReorderSnippet() : ''}
+  function loadScript(src, onSuccess, onError) {
+    var script = document.createElement('script');
+    var done = false;
+    function cleanup() {
+      script.onload = null;
+      script.onerror = null;
+    }
+    var timer = setTimeout(function () {
+      if (done) return;
+      done = true;
+      cleanup();
+      script.remove();
+      onError(new Error('timeout: ' + src));
+    }, ${timeout});
+    script.onload = function () {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      cleanup();
+      onSuccess();
+    };
+    script.onerror = function () {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      cleanup();
+      script.remove();
+      onError(new Error('error: ' + src));
+    };
+    script.src = src;
+    document.head.appendChild(script);
+  }
+  function start() {
+    tryLoad(0);
+  }
+  function tryLoad(index) {
+    if (index >= cdns.length) {
+      console.warn('[eruda] all cdns failed.');
+      window.__ERUDA_INITED__ = false;
+      return;
+    }
+    var src = cdns[index];
+    loadScript(
+      src,
+      function () {
+        if (window.eruda) {
+          window.eruda.init();
+        } else {
+          console.warn('[eruda] eruda not found on window, trying next...');
+          tryLoad(index + 1);
+        }
+      },
+      function (err) {
+        console.warn('[eruda]', err.message);
+        tryLoad(index + 1);
+      }
+    );
+  }
+  function defer(fn) {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(fn, { timeout: ${idleTimeout} });
+    } else {
+      setTimeout(fn, 0);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      defer(start);
+    }, { once: true });
+  } else {
+    defer(start);
+  }
+})();
+`
+}
