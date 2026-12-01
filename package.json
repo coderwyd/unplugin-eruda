@@ -13,12 +13,12 @@
     "vite-plugin"
   ],
   "homepage": "https://github.com/coderwyd/unplugin-eruda",
+  "license": "MIT",
   "author": "Donny Wang <donny526@outlook.com> (https://github.com/coderwyd/)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/coderwyd/unplugin-eruda.git"
   },
-  "license": "MIT",
   "files": [
     "dist"
   ],
