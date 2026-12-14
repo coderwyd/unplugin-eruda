@@ -1,5 +1,12 @@
 # unplugin-eruda
 
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/version/unplugin-eruda)](https://npmx.dev/package/unplugin-eruda)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/license/unplugin-eruda)](https://npmx.dev/package/unplugin-eruda)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/size/unplugin-eruda)](https://npmx.dev/package/unplugin-eruda)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/downloads-month/unplugin-eruda)](https://npmx.dev/package/unplugin-eruda)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/updated/unplugin-eruda)](https://npmx.dev/package/unplugin-eruda)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/engines/unplugin-eruda)](https://npmx.dev/package/unplugin-eruda)
+
 English | [中文](./README.zh-CN.md)
 
 Inject the [eruda](https://github.com/liriliri/eruda) mobile debugger into your HTML with multi-CDN fallback loading — one plugin for Vite and Rsbuild/Rspack, powered by [unplugin](https://github.com/unjs/unplugin).
