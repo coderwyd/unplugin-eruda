@@ -1,6 +1,6 @@
 {
   "name": "unplugin-eruda",
-  "version": "0.1.2",
+  "version": "1.0.0",
   "description": "Inject the eruda mobile debugger into HTML with multi-CDN fallback loading. Works with Vite, Rsbuild/Rspack, webpack and Farm via unplugin.",
   "keywords": [
     "eruda",
