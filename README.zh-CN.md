@@ -2,7 +2,7 @@
 
 [English](./README.md) | 中文
 
-基于 [unplugin](https://github.com/unjs/unplugin) 的跨构建工具插件：向 HTML 注入 [eruda](https://github.com/liriliri/eruda) 移动端调试器，内置多 CDN 回退加载。
+基于 [unplugin](https://github.com/unjs/unplugin) 的跨构建工具插件：向 HTML 注入 [eruda](https://github.com/liriliri/eruda) 移动端调试器，内置多 CDN 回退加载。支持 Vite、Rsbuild/Rspack、webpack、Farm。
 
 ## 特性
 
@@ -11,7 +11,7 @@
 - **防重复初始化**：`window.__ERUDA_INITED__` 守卫，多次注入只初始化一次。
 - **延迟加载**：`DOMContentLoaded` 后通过 `requestIdleCallback`（降级 `setTimeout`）触发，不阻塞页面渲染。
 - **生产安全**：默认仅在开发环境注入，生产构建不注入；可通过 `enabled` 按环境/模式精确控制。
-- **跨构建工具**：Vite、Rsbuild、Rspack（内置 HtmlRspackPlugin）。
+- **跨构建工具**：Vite、Rsbuild、Rspack（内置 HtmlRspackPlugin）、webpack（html-webpack-plugin）、Farm。
 - **默认 latest**：CDN 地址默认解析最新版 eruda；可用 `version` 选项锁定具体版本。
 
 ## 安装
@@ -41,7 +41,7 @@ export default defineConfig({
 
 ### Rsbuild / Rspack
 
-Rsbuild 通过 `tools.rspack` 添加 Rspack 插件（Rspack 内置 HtmlRspackPlugin，插件自动对接其 hooks）：
+Rsbuild 直接在顶层 `plugins` 注册 Rsbuild 适配器（Rspack 内置 HtmlRspackPlugin，插件自动对接其 hooks）：
 
 ```js
 // rsbuild.config.js
@@ -49,22 +49,50 @@ import { defineConfig } from '@rsbuild/core'
 import eruda from 'unplugin-eruda'
 
 export default defineConfig(({ envMode }) => ({
-  tools: {
-    rspack: {
-      plugins: [
-        // dev / test / pre 环境注入，prod 不注入
-        eruda.rspack({ enabled: envMode !== 'prod' }),
-      ],
-    },
-  },
+  plugins: [
+    // dev / test / staging 环境注入，prod 不注入
+    eruda.rsbuild({ enabled: envMode !== 'prod' }),
+  ],
 }))
 ```
 
-纯 Rspack 项目同理，把 `eruda.rspack()` 放进 `plugins` 数组即可（需配合 `@rspack/core` 的 `HtmlRspackPlugin`）。
+也可以通过 `tools.rspack.plugins` 使用 `eruda.rspack(...)`。纯 Rspack 项目同理，把 `eruda.rspack()` 放进 `plugins` 数组即可（需配合 `@rspack/core` 的 `HtmlRspackPlugin`）。
+
+### Webpack
+
+把 `eruda.webpack()` 放进 `plugins` 数组。注入经由 [html-webpack-plugin](https://github.com/jantimon/html-webpack-plugin) 完成（插件自动对接其 `getCompilationHooks`），请确保已配置该插件：
+
+```js
+// webpack.config.js
+import HtmlWebpackPlugin from 'html-webpack-plugin'
+import eruda from 'unplugin-eruda'
+
+export default {
+  plugins: [new HtmlWebpackPlugin(), eruda.webpack()],
+}
+```
+
+`mode: 'development'` 时注入，`mode: 'production'` 默认不注入。
+
+### Farm
+
+在 `plugins` 数组中注册 `eruda.farm()`：
+
+```ts
+// farm.config.ts
+import { defineConfig } from '@farmfe/core'
+import eruda from 'unplugin-eruda'
+
+export default defineConfig({
+  plugins: [eruda.farm()],
+})
+```
+
+`farm start`（dev server）注入，`farm build` 默认不注入。
 
 ### 不支持的构建工具
 
-不支持 webpack（rspack 适配器依赖 HtmlRspackPlugin 的 `getCompilationHooks` 注入）。Rollup / esbuild / rolldown 没有标准的 HTML 产物管线，本插件不为它们注入（这些适配器为空操作）。如需支持请提 issue 说明场景。
+Rollup / rolldown / esbuild / bun 没有标准的 HTML 产物管线，本插件不为它们注入（这些适配器为空操作）。如需支持请提 issue 说明场景。
 
 ## 选项
 
@@ -86,7 +114,7 @@ export default defineConfig(({ envMode }) => ({
 
 ```ts
 eruda.vite({
-  enabled: (ctx) => ['dev', 'test', 'pre'].includes(ctx.mode),
+  enabled: (ctx) => ['dev', 'test', 'staging'].includes(ctx.mode),
   version: '3.4.3', // 锁定版本，替代默认的 "latest"
   cdns: ['https://cdn.internal/eruda.js', 'https://unpkg.com/eruda/eruda.js'],
   timeout: 5000,
@@ -121,7 +149,7 @@ pnpm --filter playground-rsbuild build # 生产构建：默认不注入
 ```bash
 pnpm install
 pnpm exec vp check   # lint + 类型检查
-pnpm exec vp test    # vitest 单元测试（含 @rspack/core 集成测试）
+pnpm exec vp test    # vitest 单元测试（含 @rspack/core / @rsbuild/core / webpack / @farmfe/core 集成测试）
 pnpm exec vp pack    # tsdown 库构建，产出 ESM + 类型声明
 ```
 

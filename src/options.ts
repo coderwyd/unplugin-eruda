@@ -1,7 +1,7 @@
 export interface ErudaContext {
   /**
    * Current mode of the build tool, e.g. `"development"`, `"production"`
-   * or a custom mode (`--mode staging`, `rsbuild --env-mode pre`, ...).
+   * or a custom mode (`--mode staging`, `rsbuild --env-mode staging`, ...).
    */
   mode: string
   /** `true` for dev server sessions, `false` for production builds. */

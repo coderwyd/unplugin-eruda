@@ -77,7 +77,7 @@ describe('rspack adapter (HtmlRspackPlugin)', () => {
       {
         enabled: (ctx) => {
           seen.push({ mode: ctx.mode, dev: ctx.dev })
-          return ctx.mode === 'pre'
+          return ctx.mode === 'staging'
         },
       },
     )

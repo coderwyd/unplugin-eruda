@@ -39,6 +39,11 @@ interface HtmlPluginConstructor {
   getCompilationHooks?: (compilation: BundlerCompilation) => HtmlPluginHooks
 }
 
+/** Minimal structural view of the rsbuild plugin API used by this plugin. */
+interface RsbuildApiLike {
+  modifyRspackConfig(fn: (config: { plugins?: unknown[] }) => void): void
+}
+
 function isEnabled(enabled: ErudaOptions['enabled'], ctx: ErudaContext): boolean {
   if (typeof enabled === 'function') return enabled(ctx)
   if (typeof enabled === 'boolean') return enabled
@@ -107,10 +112,37 @@ export const unpluginFactory = (options: ErudaOptions = {}) => {
   // Vite build context, captured by `configResolved`. Defaults to dev so the
   // handler stays correct if a consumer calls it without config resolution.
   let viteCtx: ErudaContext = { mode: 'development', dev: true }
+  // Farm build context, captured by farm's own `configResolved` hook below.
+  let farmCtx: ErudaContext = { mode: 'development', dev: true }
 
   const applyBundler = (compiler: BundlerCompiler): void => {
     if (!isEnabled(options.enabled, bundlerContext(compiler.options.mode))) return
     tapHtmlPlugin(compiler, script)
+  }
+
+  // unplugin's farm adapter copies every `farm` key onto the JsPlugin
+  // verbatim, and farm exposes the final HTML through `transformHtml`.
+  const farm = {
+    configResolved(config: { mode?: string; command?: string }) {
+      farmCtx = {
+        mode: config.mode ?? 'production',
+        dev: config.command === 'dev',
+      }
+    },
+    transformHtml: {
+      // post: run after farm injected its own <script>/<link> tags.
+      order: 2 as const,
+      async executor({ htmlResource }: { htmlResource: { bytes: number[] } }) {
+        if (isEnabled(options.enabled, farmCtx)) {
+          const html = Buffer.from(htmlResource.bytes).toString()
+          htmlResource.bytes = [...Buffer.from(injectScript(html, script))]
+        }
+        // Narrow structural type on purpose: importing @farmfe/core's
+        // Resource type would inline its whole type graph (server, css,
+        // proxy configs, ...) into the published declarations.
+        return htmlResource as never
+      },
+    },
   }
 
   return {
@@ -126,6 +158,23 @@ export const unpluginFactory = (options: ErudaOptions = {}) => {
       },
     },
     rspack: applyBundler,
+    farm,
+    // webpack dispatches the raw `webpack` hook unconditionally; the compiler
+    // is structurally identical (mode / plugins / compilation hook), and
+    // html-webpack-plugin exposes the same `getCompilationHooks` contract as
+    // HtmlRspackPlugin, so the same injection path applies.
+    webpack: applyBundler,
+    rsbuild: {
+      setup(api: RsbuildApiLike) {
+        // unplugin only invokes the raw `rspack` hook when the framework is
+        // "rspack" itself, so under rsbuild register the same compiler-side
+        // injection through rsbuild's own config hook.
+        api.modifyRspackConfig((config) => {
+          const plugins = (config.plugins ??= [])
+          plugins.push({ apply: applyBundler })
+        })
+      },
+    },
   }
 }
 

@@ -9,7 +9,7 @@
 
 English | [中文](./README.zh-CN.md)
 
-Inject the [eruda](https://github.com/liriliri/eruda) mobile debugger into your HTML with multi-CDN fallback loading — one plugin for Vite and Rsbuild/Rspack, powered by [unplugin](https://github.com/unjs/unplugin).
+Inject the [eruda](https://github.com/liriliri/eruda) mobile debugger into your HTML with multi-CDN fallback loading — one plugin for Vite, Rsbuild/Rspack, webpack and Farm, powered by [unplugin](https://github.com/unjs/unplugin).
 
 ## Features
 
@@ -18,7 +18,7 @@ Inject the [eruda](https://github.com/liriliri/eruda) mobile debugger into your 
 - **Double-init guard**: `window.__ERUDA_INITED__` ensures eruda is only initialized once.
 - **Deferred loading**: runs after `DOMContentLoaded` via `requestIdleCallback` (falls back to `setTimeout`), never blocking page rendering.
 - **Production-safe**: injected in dev by default, never in production builds; `enabled` gives you per-environment control.
-- **Cross bundler**: Vite, Rsbuild and Rspack (built-in HtmlRspackPlugin).
+- **Cross bundler**: Vite, Rsbuild, Rspack (built-in HtmlRspackPlugin), webpack (html-webpack-plugin) and Farm.
 - **Latest by default**: CDN urls resolve the newest eruda release; pin a version with the `version` option.
 
 ## Install
@@ -48,7 +48,7 @@ Injected by `vite dev`, skipped by default for `vite build`.
 
 ### Rsbuild / Rspack
 
-In Rsbuild, add the Rspack adapter via `tools.rspack` (Rspack's built-in HtmlRspackPlugin is picked up automatically):
+In Rsbuild, register the Rsbuild adapter as a top-level plugin (Rspack's built-in HtmlRspackPlugin is picked up automatically):
 
 ```js
 // rsbuild.config.js
@@ -56,22 +56,50 @@ import { defineConfig } from '@rsbuild/core'
 import eruda from 'unplugin-eruda'
 
 export default defineConfig(({ envMode }) => ({
-  tools: {
-    rspack: {
-      plugins: [
-        // inject for dev / test / pre, skip for prod
-        eruda.rspack({ enabled: envMode !== 'prod' }),
-      ],
-    },
-  },
+  plugins: [
+    // inject for dev / test / staging, skip for prod
+    eruda.rsbuild({ enabled: envMode !== 'prod' }),
+  ],
 }))
 ```
 
-For a plain Rspack project, put `eruda.rspack()` in the `plugins` array (works together with `@rspack/core`'s `HtmlRspackPlugin`).
+Alternatively, add the Rspack adapter via `tools.rspack.plugins` with `eruda.rspack(...)`. For a plain Rspack project, put `eruda.rspack()` in the `plugins` array (works together with `@rspack/core`'s `HtmlRspackPlugin`).
+
+### Webpack
+
+Put `eruda.webpack()` in the `plugins` array. The injection goes through [html-webpack-plugin](https://github.com/jantimon/html-webpack-plugin) (picked up automatically via its `getCompilationHooks`), so make sure it is configured:
+
+```js
+// webpack.config.js
+import HtmlWebpackPlugin from 'html-webpack-plugin'
+import eruda from 'unplugin-eruda'
+
+export default {
+  plugins: [new HtmlWebpackPlugin(), eruda.webpack()],
+}
+```
+
+Injected for `mode: 'development'`, skipped for `mode: 'production'` by default.
+
+### Farm
+
+Register `eruda.farm()` in the `plugins` array:
+
+```ts
+// farm.config.ts
+import { defineConfig } from '@farmfe/core'
+import eruda from 'unplugin-eruda'
+
+export default defineConfig({
+  plugins: [eruda.farm()],
+})
+```
+
+Injected by `farm start` (dev server), skipped by `farm build` by default.
 
 ### Unsupported bundlers
 
-webpack is not supported (the rspack adapter injects through HtmlRspackPlugin's `getCompilationHooks`). Rollup / esbuild / rolldown have no standard HTML output pipeline, so this plugin does not inject for them (those adapters are no-ops). Open an issue if you need them.
+Rollup / rolldown / esbuild / bun have no standard HTML output pipeline, so this plugin does not inject for them (those adapters are no-ops). Open an issue if you need them.
 
 ## Options
 
@@ -93,7 +121,7 @@ Example — custom CDNs and environments:
 
 ```ts
 eruda.vite({
-  enabled: (ctx) => ['dev', 'test', 'pre'].includes(ctx.mode),
+  enabled: (ctx) => ['dev', 'test', 'staging'].includes(ctx.mode),
   version: '3.4.3', // pin instead of "latest"
   cdns: ['https://cdn.internal/eruda.js', 'https://unpkg.com/eruda/eruda.js'],
   timeout: 5000,
@@ -128,7 +156,7 @@ This package is built with [Vite+](https://viteplus.dev) (`vp` CLI):
 ```bash
 pnpm install
 pnpm exec vp check   # lint + type check
-pnpm exec vp test    # vitest unit tests (incl. @rspack/core integration tests)
+pnpm exec vp test    # vitest unit tests (incl. @rspack/core / @rsbuild/core / webpack / @farmfe/core integration tests)
 pnpm exec vp pack    # tsdown library build: ESM + type declarations
 ```
 

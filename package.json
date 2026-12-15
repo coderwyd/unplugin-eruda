@@ -1,16 +1,21 @@
 {
   "name": "unplugin-eruda",
   "version": "0.1.2",
-  "description": "Inject the eruda mobile debugger into HTML with multi-CDN fallback loading. Works with Vite and Rsbuild/Rspack via unplugin.",
+  "description": "Inject the eruda mobile debugger into HTML with multi-CDN fallback loading. Works with Vite, Rsbuild/Rspack, webpack and Farm via unplugin.",
   "keywords": [
     "eruda",
+    "farm",
+    "farm-plugin",
     "mobile-debug",
     "rsbuild",
+    "rsbuild-plugin",
     "rspack",
     "rspack-plugin",
     "unplugin",
     "vite",
-    "vite-plugin"
+    "vite-plugin",
+    "webpack",
+    "webpack-plugin"
   ],
   "homepage": "https://github.com/coderwyd/unplugin-eruda",
   "license": "MIT",
@@ -44,11 +49,15 @@
     "unplugin": "^3.7.0"
   },
   "devDependencies": {
+    "@farmfe/core": "^2.0.2",
+    "@rsbuild/core": "^2.3.6",
     "@rspack/core": "^2.3.4",
     "@types/node": "^26.6.5",
     "bumpp": "catalog:",
+    "html-webpack-plugin": "^5.6.8",
     "typescript": "^7.0.2",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "webpack": "^5.113.0"
   },
   "devEngines": {
     "packageManager": {
