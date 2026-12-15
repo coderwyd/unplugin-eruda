@@ -10,6 +10,6 @@
     "unplugin-eruda": "workspace:*"
   },
   "devDependencies": {
-    "@rsbuild/core": "^2.3.6"
+    "@rsbuild/core": "catalog:"
   }
 }
