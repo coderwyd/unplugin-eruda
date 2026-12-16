@@ -96,14 +96,14 @@ describe('getErudaScript', () => {
     expect(script).toContain(
       'Asia\\/(Shanghai|Urumqi|Chongqing|Harbin|Kashgar|Hong_Kong|Macau|Taipei)|PRC',
     )
-    // swaps the first two entries outside China timezones
-    expect(script).toContain('cdns[0] = cdns[1]')
+    // moves npmmirror to the end outside China timezones
+    expect(script).toContain('cdns.push(cdns.shift())')
   })
 
   test('custom cdns are used as-is, without timezone reordering', () => {
     const script = getErudaScript({ cdns: ['https://cdn.internal/eruda.js'] })
     expect(script).not.toContain('isChinaTimezone')
-    expect(script).not.toContain('cdns[0] = cdns[1]')
+    expect(script).not.toContain('cdns.push(cdns.shift())')
   })
 
   test('keeps timezone reordering when custom cdns are blank and defaults are used', () => {

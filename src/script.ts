@@ -6,8 +6,8 @@ export const DEFAULT_IDLE_TIMEOUT = 2_000
 
 /**
  * Default CDN list for a given eruda version: npmmirror -> jsdelivr -> unpkg.
- * The injected runtime swaps the first two entries outside China timezones,
- * so overseas users start with jsDelivr instead of npmmirror.
+ * The injected runtime moves npmmirror to the end outside China timezones,
+ * so overseas users try jsDelivr and unpkg first.
  *
  * Verified URL formats (the eruda package only ships `eruda.js`; jsDelivr's
  * `eruda.min.js` relies on jsDelivr auto-minification):
@@ -70,9 +70,10 @@ export function resolveOptions(options: ErudaOptions = {}): ResolvedErudaOptions
 }
 
 /**
- * Runtime snippet: swap the first two CDN entries outside China timezones
- * (China: npmmirror first, elsewhere: jsDelivr first). Only used with the
- * default CDN list; custom `cdns` always keep their given order.
+ * Runtime snippet: rotate npmmirror to the end outside China timezones
+ * (China: npmmirror -> jsDelivr -> unpkg, elsewhere: jsDelivr -> unpkg ->
+ * npmmirror). Only used with the default CDN list; custom `cdns` always keep
+ * their given order.
  */
 function timezoneReorderSnippet(): string {
   return `
@@ -89,9 +90,7 @@ function timezoneReorderSnippet(): string {
 function timezoneReorderCallSnippet(): string {
   return `
     if (!isChinaTimezone()) {
-      var first = cdns[0];
-      cdns[0] = cdns[1];
-      cdns[1] = first;
+      cdns.push(cdns.shift());
     }`
 }
 
@@ -100,9 +99,10 @@ function timezoneReorderCallSnippet(): string {
  *
  * Runtime behavior:
  * 1. Guards against double init via `window.__ERUDA_INITED__`.
- * 2. With the default CDN list, reorders the first two entries by timezone:
- *    China timezones (Asia/Shanghai etc.) try npmmirror first, everyone
- *    else tries jsDelivr first. Custom `cdns` keep their given order.
+ * 2. With the default CDN list, reorders CDNs by timezone: China timezones
+ *    (Asia/Shanghai etc.) try npmmirror -> jsDelivr -> unpkg, everyone else
+ *    tries jsDelivr -> unpkg -> npmmirror. Custom `cdns` keep their given
+ *    order.
  * 3. Tries each CDN in order with a per-CDN `timeout`; falls through on
  *    error/timeout, and also when the script loaded but `window.eruda`
  *    is missing. Warns and resets the guard when every CDN failed.

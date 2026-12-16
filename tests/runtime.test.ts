@@ -230,7 +230,9 @@ describe('injected runtime behavior', () => {
     overseas.flushIdle()
     expect(overseas.scripts[0]!.src).toContain('cdn.jsdelivr.net')
     overseas.scripts[0]!.onerror!()
-    expect(overseas.scripts[1]!.src).toContain('npmmirror.com')
+    expect(overseas.scripts[1]!.src).toContain('unpkg.com')
+    overseas.scripts[1]!.onerror!()
+    expect(overseas.scripts[2]!.src).toContain('npmmirror.com')
 
     const custom = createRuntime({ timezone: 'America/New_York' })
     custom.run({ cdns: ['https://a.test/eruda.js', 'https://b.test/eruda.js'] })

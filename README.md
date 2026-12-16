@@ -113,11 +113,13 @@ Rollup / rolldown / esbuild / bun have no standard HTML output pipeline, so this
 
 `ctx.mode` is the build tool's mode, not every framework-specific environment flag. In particular, Rsbuild reports the underlying Rspack compiler mode rather than `envMode`, so branch on `envMode` in the config function (as in the Rsbuild example above) when needed. Vite and Farm report the actual dev server as `dev`; webpack, Rspack and Rsbuild cannot distinguish a watch build from a one-off build here, so `dev` is derived from `mode !== "production"`.
 
-Default CDN list (eruda only ships `eruda.js`; all three formats verified live). At runtime the first two entries are swapped outside China timezones (`Asia/Shanghai` etc., detected via `Intl.DateTimeFormat`), so overseas users start with jsDelivr instead of npmmirror:
+Default CDN list (eruda only ships `eruda.js`; all three formats verified live). At runtime npmmirror is moved to the end outside China timezones (`Asia/Shanghai` etc., detected via `Intl.DateTimeFormat`), so overseas users try jsDelivr → unpkg → npmmirror while China timezones try npmmirror → jsDelivr → unpkg:
 
 - `https://registry.npmmirror.com/eruda/latest/files/eruda.js`
 - `https://cdn.jsdelivr.net/npm/eruda@latest/eruda.js`
 - `https://unpkg.com/eruda/eruda.js` (unpkg has no `latest` dist-tag; the versionless url always serves the newest release)
+
+For pinned versions, cdnjs is also usable via custom `cdns` (cdnjs has no `latest` alias): `https://cdnjs.cloudflare.com/ajax/libs/eruda/3.4.3/eruda.min.js`.
 
 Example — custom CDNs and environments:
 
@@ -136,7 +138,7 @@ The injected inline script:
 
 1. checks the `window.__ERUDA_INITED__` guard to avoid double init;
 2. waits for `DOMContentLoaded`, then defers through `requestIdleCallback(fn, { timeout: idleTimeout })` (or `setTimeout` when unsupported);
-3. tries each CDN in order with a per-CDN `timeout` (with the default list, the first two entries are reordered by timezone first): a `<script>` that errors or exceeds `timeout` is removed and the next CDN is tried;
+3. tries each CDN in order with a per-CDN `timeout` (with the default list, npmmirror is moved to the end outside China timezones): a `<script>` that errors or exceeds `timeout` is removed and the next CDN is tried;
 4. a `<script>` that errors, times out, or loads without defining `window.eruda` counts as failed; when every CDN fails it warns via `console.warn` and resets the guard;
 5. calls `window.eruda.init()` once loaded.
 

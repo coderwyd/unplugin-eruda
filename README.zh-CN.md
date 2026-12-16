@@ -106,11 +106,13 @@ Rollup / rolldown / esbuild / bun 没有标准的 HTML 产物管线，本插件�
 
 `ctx.mode` 是构建工具自身的模式，不等同于各框架特有的环境标识。例如 Rsbuild 上报的是底层 Rspack 编译模式而非 `envMode`，需要按 `envMode` 区分时请在配置函数闭包中判断（见上方 Rsbuild 示例）。Vite 和 Farm 的 `dev` 表示真实的 dev server；webpack、Rspack 和 Rsbuild 无法在这里区分 watch 构建与一次性构建，因此 `dev` 由 `mode !== "production"` 推导。
 
-默认 CDN 列表（eruda 包只发布 `eruda.js`；以下三种格式均已实测可用）。运行时通过 `Intl.DateTimeFormat` 检测时区，非中国时区（`Asia/Shanghai` 等之外）会交换前两个条目，海外用户优先尝试 jsDelivr：
+默认 CDN 列表（eruda 包只发布 `eruda.js`；以下三种格式均已实测可用）。运行时通过 `Intl.DateTimeFormat` 检测时区，非中国时区（`Asia/Shanghai` 等之外）会把 npmmirror 移到末尾：海外用户按 jsDelivr → unpkg → npmmirror 尝试，中国时区按 npmmirror → jsDelivr → unpkg 尝试：
 
 - `https://registry.npmmirror.com/eruda/latest/files/eruda.js`
 - `https://cdn.jsdelivr.net/npm/eruda@latest/eruda.js`
 - `https://unpkg.com/eruda/eruda.js`（unpkg 不支持 `latest` dist-tag，不带版本号的地址始终返回最新版）
+
+固定版本时也可以通过自定义 `cdns` 使用 cdnjs（cdnjs 不支持 `latest` 别名）：`https://cdnjs.cloudflare.com/ajax/libs/eruda/3.4.3/eruda.min.js`。
 
 示例：自定义 CDN 与启用环境——
 
@@ -129,7 +131,7 @@ eruda.vite({
 
 1. 检查 `window.__ERUDA_INITED__` 守卫，避免重复初始化；
 2. 等待 `DOMContentLoaded`，再经 `requestIdleCallback(fn, { timeout: idleTimeout })`（不支持时降级 `setTimeout`）延迟执行；
-3. 按顺序逐个尝试各 CDN，每个 CDN 单独计时 `timeout`（默认列表先按运行时区重排前两个条目）：`<script>` 加载出错或超时则移除并尝试下一个；
+3. 按顺序逐个尝试各 CDN，每个 CDN 单独计时 `timeout`（默认列表在非中国时区会把 npmmirror 移到末尾）：`<script>` 加载出错或超时则移除并尝试下一个；
 4. `<script>` 加载出错、超时或加载后未定义 `window.eruda` 都计为失败；全部 CDN 失败时 `console.warn` 并重置守卫；
 5. 加载成功后调用 `window.eruda.init()`。
 
