@@ -31,3 +31,9 @@ jobs:
 
       - name: Check
         run: nr check
+
+      - name: Test
+        run: nr test
+
+      - name: Build
+        run: nr build
