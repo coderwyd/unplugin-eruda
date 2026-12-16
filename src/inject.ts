@@ -14,6 +14,7 @@ function insertBeforeLast(html: string, pattern: RegExp, tag: string): string | 
  */
 export function injectScript(html: string, script: string): string {
   const tag = `<script>${script}</script>`
+  if (html.includes(tag)) return html
   return (
     insertBeforeLast(html, /<\/head>/gi, tag) ??
     insertBeforeLast(html, /<\/body>/gi, tag) ??

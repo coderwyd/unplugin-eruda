@@ -50,6 +50,11 @@ describe('injectScript', () => {
     const out = injectScript(HTML, 'console.log("$& $` $1")')
     expect(out).toContain('<script>console.log("$& $` $1")</script></head>')
   })
+
+  test('is idempotent for the same script', () => {
+    const once = injectScript(HTML, 'console.log(1)')
+    expect(injectScript(once, 'console.log(1)')).toBe(once)
+  })
 })
 
 describe('vite adapter', () => {
