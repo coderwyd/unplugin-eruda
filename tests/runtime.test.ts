@@ -143,6 +143,19 @@ describe('injected runtime behavior', () => {
     expect(initCalls).toBe(1)
   })
 
+  test('treats a loaded script without a callable eruda.init as failed', () => {
+    const runtime = createRuntime()
+    runtime.run({ cdns: ['https://a.test/eruda.js', 'https://b.test/eruda.js'] })
+    runtime.flushIdle()
+
+    runtime.window.eruda = {}
+    runtime.scripts[0]!.onload!()
+
+    expect(runtime.scripts[0]!.removed).toBe(true)
+    expect(runtime.scripts).toHaveLength(2)
+    expect(runtime.warnings.join('\n')).toContain('eruda not found')
+  })
+
   test('moves to the next cdn on timeout and cleans up the failed script', () => {
     const runtime = createRuntime()
     runtime.run({ timeout: 1234 })

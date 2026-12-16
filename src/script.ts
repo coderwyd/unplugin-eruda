@@ -104,41 +104,6 @@ export function getErudaScript(options: ErudaOptions = {}): string {
   if (window.__ERUDA_INITED__) return;
   window.__ERUDA_INITED__ = true;
   var cdns = ${serializeForInlineScript(cdns)};${useDefaultCdns ? timezoneReorderSnippet() : ''}
-  function loadScript(src, onSuccess, onError) {
-    var script = document.createElement('script');
-    var done = false;
-    function cleanup() {
-      script.onload = null;
-      script.onerror = null;
-    }
-    var timer = setTimeout(function () {
-      if (done) return;
-      done = true;
-      cleanup();
-      script.remove();
-      onError(new Error('timeout: ' + src));
-    }, ${timeout});
-    script.onload = function () {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      cleanup();
-      onSuccess();
-    };
-    script.onerror = function () {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      cleanup();
-      script.remove();
-      onError(new Error('error: ' + src));
-    };
-    script.src = src;
-    document.head.appendChild(script);
-  }
-  function start() {
-    tryLoad(0);
-  }
   function tryLoad(index) {
     if (index >= cdns.length) {
       console.warn('[eruda] all cdns failed.');
@@ -146,21 +111,36 @@ export function getErudaScript(options: ErudaOptions = {}): string {
       return;
     }
     var src = cdns[index];
-    loadScript(
-      src,
-      function () {
-        if (window.eruda) {
-          window.eruda.init();
-        } else {
-          console.warn('[eruda] eruda not found on window, trying next...');
-          tryLoad(index + 1);
-        }
-      },
-      function (err) {
-        console.warn('[eruda]', err.message);
-        tryLoad(index + 1);
+    var script = document.createElement('script');
+    var done = false;
+    var timer = setTimeout(function () {
+      finish(false, 'timeout: ' + src);
+    }, ${timeout});
+    function finish(ok, reason) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      script.onload = script.onerror = null;
+      if (ok && window.eruda && typeof window.eruda.init === 'function') {
+        window.eruda.init();
+        return;
       }
-    );
+      script.remove();
+      if (ok) reason = 'eruda not found on window, trying next...';
+      console.warn('[eruda] ' + reason);
+      tryLoad(index + 1);
+    }
+    script.onload = function () {
+      finish(true);
+    };
+    script.onerror = function () {
+      finish(false, 'error: ' + src);
+    };
+    script.src = src;
+    document.head.appendChild(script);
+  }
+  function start() {
+    tryLoad(0);
   }
   function defer(fn) {
     if (typeof requestIdleCallback === 'function') {
@@ -178,4 +158,6 @@ export function getErudaScript(options: ErudaOptions = {}): string {
   }
 })();
 `
+    .replace(/^\s+/gm, '')
+    .trim()
 }
