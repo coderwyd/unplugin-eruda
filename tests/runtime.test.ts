@@ -26,6 +26,7 @@ function createRuntime(options: RuntimeOptions = {}) {
   const timers = new Map<number, { fn: () => void; delay: number }>()
   let nextTimerId = 1
 
+  let timezoneReads = 0
   const document = {
     readyState: options.readyState ?? 'complete',
     listeners: [] as Array<{ event: string; fn: () => void }>,
@@ -53,6 +54,7 @@ function createRuntime(options: RuntimeOptions = {}) {
   }
 
   function DateTimeFormat() {
+    timezoneReads++
     return { resolvedOptions: () => ({ timeZone: timezone }) }
   }
 
@@ -107,6 +109,9 @@ function createRuntime(options: RuntimeOptions = {}) {
     scripts,
     warnings,
     idleCallbacks,
+    get timezoneReads() {
+      return timezoneReads
+    },
     run,
     flushIdle,
     flushEvent,
@@ -188,6 +193,18 @@ describe('injected runtime behavior', () => {
     runtime.run()
     runtime.flushIdle()
     expect(runtime.scripts).toHaveLength(0)
+  })
+
+  test('defers timezone detection until the deferred start', () => {
+    const runtime = createRuntime({ timezone: 'Asia/Shanghai' })
+    runtime.run()
+
+    expect(runtime.timezoneReads).toBe(0)
+    expect(runtime.scripts).toHaveLength(0)
+
+    runtime.flushIdle()
+    expect(runtime.timezoneReads).toBe(1)
+    expect(runtime.scripts[0]!.src).toContain('npmmirror.com')
   })
 
   test('reorders the default cdn list by timezone', () => {

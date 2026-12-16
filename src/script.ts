@@ -47,16 +47,26 @@ function serializeForInlineScript(value: unknown): string {
     .replace(/\u2029/g, '\\u2029')
 }
 
-export function resolveOptions(options: ErudaOptions = {}): ResolvedErudaOptions {
+function resolveOptionsWithSource(options: ErudaOptions): {
+  resolved: ResolvedErudaOptions
+  useDefaultCdns: boolean
+} {
   const rawVersion = typeof options.version === 'string' ? options.version.trim() : ''
   const version = rawVersion || DEFAULT_VERSION
   const customCdns = normalizeCustomCdns(options.cdns)
   return {
-    version,
-    cdns: customCdns ?? getDefaultCdns(version),
-    timeout: resolvePositiveNumber(options.timeout, DEFAULT_TIMEOUT),
-    idleTimeout: resolvePositiveNumber(options.idleTimeout, DEFAULT_IDLE_TIMEOUT),
+    resolved: {
+      version,
+      cdns: customCdns ?? getDefaultCdns(version),
+      timeout: resolvePositiveNumber(options.timeout, DEFAULT_TIMEOUT),
+      idleTimeout: resolvePositiveNumber(options.idleTimeout, DEFAULT_IDLE_TIMEOUT),
+    },
+    useDefaultCdns: !customCdns,
   }
+}
+
+export function resolveOptions(options: ErudaOptions = {}): ResolvedErudaOptions {
+  return resolveOptionsWithSource(options).resolved
 }
 
 /**
@@ -73,12 +83,16 @@ function timezoneReorderSnippet(): string {
     } catch (e) {
       return false;
     }
-  }
-  if (!isChinaTimezone()) {
-    var first = cdns[0];
-    cdns[0] = cdns[1];
-    cdns[1] = first;
   }`
+}
+
+function timezoneReorderCallSnippet(): string {
+  return `
+    if (!isChinaTimezone()) {
+      var first = cdns[0];
+      cdns[0] = cdns[1];
+      cdns[1] = first;
+    }`
 }
 
 /**
@@ -97,8 +111,10 @@ function timezoneReorderSnippet(): string {
  *    (falls back to `setTimeout`) so it never blocks rendering.
  */
 export function getErudaScript(options: ErudaOptions = {}): string {
-  const { cdns, timeout, idleTimeout } = resolveOptions(options)
-  const useDefaultCdns = !normalizeCustomCdns(options.cdns)
+  const {
+    resolved: { cdns, timeout, idleTimeout },
+    useDefaultCdns,
+  } = resolveOptionsWithSource(options)
   return `
 (function () {
   if (window.__ERUDA_INITED__) return;
@@ -139,7 +155,7 @@ export function getErudaScript(options: ErudaOptions = {}): string {
     script.src = src;
     document.head.appendChild(script);
   }
-  function start() {
+  function start() {${useDefaultCdns ? timezoneReorderCallSnippet() : ''}
     tryLoad(0);
   }
   function defer(fn) {
