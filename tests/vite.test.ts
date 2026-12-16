@@ -31,9 +31,19 @@ describe('injectScript', () => {
     expect(out).toContain('<script>console.log(1)</script></head>')
   })
 
-  test('appends when no </head> exists', () => {
+  test('appends when no </head> or </body> exists', () => {
     const out = injectScript('<div></div>', 'console.log(1)')
     expect(out).toBe('<div></div><script>console.log(1)</script>')
+  })
+
+  test('falls back to before </body> when no </head> exists', () => {
+    const out = injectScript('<html><body><div></div></body></html>', 'console.log(1)')
+    expect(out).toBe('<html><body><div></div><script>console.log(1)</script></body></html>')
+  })
+
+  test('inserts before the last </head> and preserves tag casing', () => {
+    const out = injectScript('<head><script>"</head>"</script></HEAD><body></body>', 'x')
+    expect(out).toContain('<script>"</head>"</script><script>x</script></HEAD>')
   })
 
   test('inserts $-patterns in the script literally', () => {
