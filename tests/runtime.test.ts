@@ -15,6 +15,7 @@ interface RuntimeOptions {
   timezone?: string
   readyState?: 'loading' | 'complete'
   idleSupport?: boolean
+  intlThrows?: boolean
 }
 
 function createRuntime(options: RuntimeOptions = {}) {
@@ -55,6 +56,7 @@ function createRuntime(options: RuntimeOptions = {}) {
 
   function DateTimeFormat() {
     timezoneReads++
+    if (options.intlThrows) throw new Error('Intl unavailable')
     return { resolvedOptions: () => ({ timeZone: timezone }) }
   }
 
@@ -207,6 +209,14 @@ describe('injected runtime behavior', () => {
     expect(runtime.scripts[0]!.src).toContain('npmmirror.com')
   })
 
+  test('treats timezone detection failure as a non-China timezone', () => {
+    const runtime = createRuntime({ timezone: 'Asia/Shanghai', intlThrows: true })
+    runtime.run()
+    runtime.flushIdle()
+
+    expect(runtime.scripts[0]!.src).toContain('cdn.jsdelivr.net')
+  })
+
   test('reorders the default cdn list by timezone', () => {
     for (const timezone of ['Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Macau', 'Asia/Taipei']) {
       const china = createRuntime({ timezone })
@@ -225,6 +235,7 @@ describe('injected runtime behavior', () => {
     const custom = createRuntime({ timezone: 'America/New_York' })
     custom.run({ cdns: ['https://a.test/eruda.js', 'https://b.test/eruda.js'] })
     custom.flushIdle()
+    expect(custom.timezoneReads).toBe(0)
     expect(custom.scripts[0]!.src).toBe('https://a.test/eruda.js')
   })
 
