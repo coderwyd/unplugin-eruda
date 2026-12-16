@@ -33,6 +33,12 @@ function resolvePositiveNumber(value: number | undefined, fallback: number): num
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback
 }
 
+function normalizeCustomCdns(cdns: ErudaOptions['cdns']): string[] | undefined {
+  if (!Array.isArray(cdns)) return undefined
+  const valid = cdns.filter((cdn) => typeof cdn === 'string' && cdn.length > 0)
+  return valid.length > 0 ? valid : undefined
+}
+
 /** Serialize a value for a `<script>` body without letting it close the tag. */
 function serializeForInlineScript(value: unknown): string {
   return JSON.stringify(value)
@@ -42,12 +48,12 @@ function serializeForInlineScript(value: unknown): string {
 }
 
 export function resolveOptions(options: ErudaOptions = {}): ResolvedErudaOptions {
-  const trimmedVersion = options.version?.trim()
-  const version = trimmedVersion || DEFAULT_VERSION
-  const customCdns = options.cdns?.filter((cdn) => typeof cdn === 'string' && cdn.length > 0)
+  const rawVersion = typeof options.version === 'string' ? options.version.trim() : ''
+  const version = rawVersion || DEFAULT_VERSION
+  const customCdns = normalizeCustomCdns(options.cdns)
   return {
     version,
-    cdns: customCdns && customCdns.length > 0 ? customCdns : getDefaultCdns(version),
+    cdns: customCdns ?? getDefaultCdns(version),
     timeout: resolvePositiveNumber(options.timeout, DEFAULT_TIMEOUT),
     idleTimeout: resolvePositiveNumber(options.idleTimeout, DEFAULT_IDLE_TIMEOUT),
   }
@@ -92,7 +98,7 @@ function timezoneReorderSnippet(): string {
  */
 export function getErudaScript(options: ErudaOptions = {}): string {
   const { cdns, timeout, idleTimeout } = resolveOptions(options)
-  const useDefaultCdns = !options.cdns || options.cdns.length === 0
+  const useDefaultCdns = !normalizeCustomCdns(options.cdns)
   return `
 (function () {
   if (window.__ERUDA_INITED__) return;

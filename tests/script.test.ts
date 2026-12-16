@@ -106,6 +106,12 @@ describe('getErudaScript', () => {
     expect(script).not.toContain('cdns[0] = cdns[1]')
   })
 
+  test('keeps timezone reordering when custom cdns are blank and defaults are used', () => {
+    const script = getErudaScript({ cdns: [''] })
+    expect(script).toContain('isChinaTimezone')
+    expect(script).toContain('registry.npmmirror.com')
+  })
+
   test('embeds custom idleTimeout', () => {
     const script = getErudaScript({ idleTimeout: 4000 })
     expect(script).toContain('requestIdleCallback(fn, { timeout: 4000 })')
