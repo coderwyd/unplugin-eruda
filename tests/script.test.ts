@@ -93,7 +93,9 @@ describe('getErudaScript', () => {
     const script = getErudaScript()
     expect(script).toContain('isChinaTimezone')
     expect(script).toContain('Intl.DateTimeFormat().resolvedOptions().timeZone')
-    expect(script).toContain('Asia\\/(Shanghai|Urumqi|Chongqing|Harbin|Kashgar)|PRC')
+    expect(script).toContain(
+      'Asia\\/(Shanghai|Urumqi|Chongqing|Harbin|Kashgar|Hong_Kong|Macau|Taipei)|PRC',
+    )
     // swaps the first two entries outside China timezones
     expect(script).toContain('cdns[0] = cdns[1]')
   })

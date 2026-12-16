@@ -178,10 +178,12 @@ describe('injected runtime behavior', () => {
   })
 
   test('reorders the default cdn list by timezone', () => {
-    const china = createRuntime({ timezone: 'Asia/Shanghai' })
-    china.run()
-    china.flushIdle()
-    expect(china.scripts[0]!.src).toContain('npmmirror.com')
+    for (const timezone of ['Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Macau', 'Asia/Taipei']) {
+      const china = createRuntime({ timezone })
+      china.run()
+      china.flushIdle()
+      expect(china.scripts[0]!.src).toContain('npmmirror.com')
+    }
 
     const overseas = createRuntime({ timezone: 'America/New_York' })
     overseas.run()

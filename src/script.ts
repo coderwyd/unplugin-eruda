@@ -63,7 +63,7 @@ function timezoneReorderSnippet(): string {
   function isChinaTimezone() {
     try {
       var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      return /^(Asia\\/(Shanghai|Urumqi|Chongqing|Harbin|Kashgar)|PRC)$/i.test(tz || '');
+      return /^(Asia\\/(Shanghai|Urumqi|Chongqing|Harbin|Kashgar|Hong_Kong|Macau|Taipei)|PRC)$/i.test(tz || '');
     } catch (e) {
       return false;
     }
