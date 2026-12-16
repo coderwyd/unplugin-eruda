@@ -133,6 +133,11 @@ eruda.vite({
 4. `<script>` 加载出错、超时或加载后未定义 `window.eruda` 都计为失败；全部 CDN 失败时 `console.warn` 并重置守卫；
 5. 加载成功后调用 `window.eruda.init()`。
 
+## 安全与 CSP 说明
+
+- 注入的加载脚本是内联 `<script>`，eruda 本体在运行时从远程 CDN 拉取。默认的 `version: "latest"` 会解析到最新版本，适合开发调试但不可复现；如需稳定、可审计的依赖，请锁定 `version`（如 `"3.4.3"`）或通过自定义 `cdns` 自托管。
+- 加载脚本目前不会输出 `integrity`/`crossorigin` 属性，也不支持 CSP nonce。启用严格 `Content-Security-Policy` 的页面需要在 `script-src` 中放行该内联脚本（例如 `'unsafe-inline'` 或脚本 hash）以及所选 CDN 域名，否则浏览器会拦截注入。
+
 ## Playground
 
 仓库内 `playground/` 提供手动验证示例（不随 npm 包发布，`files` 仅包含 `dist`）：

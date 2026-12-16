@@ -140,6 +140,11 @@ The injected inline script:
 4. a `<script>` that errors, times out, or loads without defining `window.eruda` counts as failed; when every CDN fails it warns via `console.warn` and resets the guard;
 5. calls `window.eruda.init()` once loaded.
 
+## Security and CSP notes
+
+- The injected loader is an inline `<script>`, and eruda itself is fetched from a remote CDN at runtime. The default `version: "latest"` resolves to the newest release, which is convenient for development but not reproducible; pin `version` (e.g. `"3.4.3"`) or self-host with custom `cdns` when you need stable, auditable dependencies.
+- The loader does not emit `integrity`/`crossorigin` attributes or CSP nonces. Pages with a strict `Content-Security-Policy` must allow the inline loader (for example via `'unsafe-inline'` or a script hash) and the chosen CDN origins in `script-src`, otherwise the browser blocks the injection.
+
 ## Playground
 
 The `playground/` directory contains manually verifiable examples (not published to npm; the package `files` whitelist only includes `dist`):
