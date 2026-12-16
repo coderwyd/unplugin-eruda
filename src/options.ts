@@ -1,10 +1,14 @@
 export interface ErudaContext {
   /**
    * Current mode of the build tool, e.g. `"development"`, `"production"`
-   * or a custom mode (`--mode staging`, `rsbuild --env-mode staging`, ...).
+   * or a custom mode (`--mode staging`, ...). For Rsbuild this is the
+   * underlying Rspack compiler mode, not Rsbuild's `envMode`.
    */
   mode: string
-  /** `true` for dev server sessions, `false` for production builds. */
+  /**
+   * `true` for dev server sessions (Vite/Farm), or for non-production modes
+   * (webpack/Rspack/Rsbuild, where `dev` is `mode !== "production"`).
+   */
   dev: boolean
 }
 

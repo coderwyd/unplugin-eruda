@@ -103,13 +103,15 @@ Rollup / rolldown / esbuild / bun have no standard HTML output pipeline, so this
 
 ## Options
 
-| Option        | Type                          | Default                      | Description                                                                                                                            |
-| ------------- | ----------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`     | `boolean \| (ctx) => boolean` | `(ctx) => ctx.dev`           | Whether to inject. `ctx` contains `mode` (current mode) and `dev` (dev server session). Default: dev only, never in production builds. |
-| `version`     | `string`                      | `"latest"`                   | eruda version used to build the default CDN list. Pin it (e.g. `"3.4.3"`) for reproducible loads. Ignored when `cdns` is set.          |
-| `cdns`        | `string[]`                    | npmmirror → jsDelivr → unpkg | eruda script urls. Custom lists are used exactly as given.                                                                             |
-| `timeout`     | `number`                      | `3000`                       | Per-CDN load timeout in milliseconds; on timeout the next CDN is tried.                                                                |
-| `idleTimeout` | `number`                      | `2000`                       | `timeout` argument of `requestIdleCallback` in milliseconds.                                                                           |
+| Option        | Type                          | Default                      | Description                                                                                                                                                                                        |
+| ------------- | ----------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`     | `boolean \| (ctx) => boolean` | `(ctx) => ctx.dev`           | Whether to inject. `ctx` contains `mode` (current mode) and `dev` (dev server session; for webpack/Rspack/Rsbuild this is `mode !== "production"`). Default: dev only, never in production builds. |
+| `version`     | `string`                      | `"latest"`                   | eruda version used to build the default CDN list. Pin it (e.g. `"3.4.3"`) for reproducible loads. Ignored when `cdns` is set.                                                                      |
+| `cdns`        | `string[]`                    | npmmirror → jsDelivr → unpkg | eruda script urls. Custom lists are used exactly as given.                                                                                                                                         |
+| `timeout`     | `number`                      | `3000`                       | Per-CDN load timeout in milliseconds; on timeout the next CDN is tried.                                                                                                                            |
+| `idleTimeout` | `number`                      | `2000`                       | `timeout` argument of `requestIdleCallback` in milliseconds.                                                                                                                                       |
+
+`ctx.mode` is the build tool's mode, not every framework-specific environment flag. In particular, Rsbuild reports the underlying Rspack compiler mode rather than `envMode`, so branch on `envMode` in the config function (as in the Rsbuild example above) when needed. Vite and Farm report the actual dev server as `dev`; webpack, Rspack and Rsbuild cannot distinguish a watch build from a one-off build here, so `dev` is derived from `mode !== "production"`.
 
 Default CDN list (eruda only ships `eruda.js`; all three formats verified live). At runtime the first two entries are swapped outside China timezones (`Asia/Shanghai` etc., detected via `Intl.DateTimeFormat`), so overseas users start with jsDelivr instead of npmmirror:
 

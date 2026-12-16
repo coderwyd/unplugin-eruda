@@ -96,13 +96,15 @@ Rollup / rolldown / esbuild / bun 没有标准的 HTML 产物管线，本插件�
 
 ## 选项
 
-| 选项          | 类型                          | 默认值                       | 说明                                                                                              |
-| ------------- | ----------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| `enabled`     | `boolean \| (ctx) => boolean` | `(ctx) => ctx.dev`           | 是否注入。`ctx` 含 `mode`（当前模式）和 `dev`（是否 dev server）。默认 dev 注入、生产构建不注入。 |
-| `version`     | `string`                      | `"latest"`                   | eruda 版本，用于生成默认 CDN 列表。传入具体版本（如 `"3.4.3"`）可锁定。提供 `cdns` 时忽略。       |
-| `cdns`        | `string[]`                    | npmmirror → jsDelivr → unpkg | eruda 脚本的 CDN 地址列表。自定义列表按给定顺序使用。                                             |
-| `timeout`     | `number`                      | `3000`                       | 单个 CDN 加载超时（毫秒），超时切换下一个。                                                       |
-| `idleTimeout` | `number`                      | `2000`                       | `requestIdleCallback` 的 `timeout` 参数（毫秒）。                                                 |
+| 选项          | 类型                          | 默认值                       | 说明                                                                                                                                                       |
+| ------------- | ----------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`     | `boolean \| (ctx) => boolean` | `(ctx) => ctx.dev`           | 是否注入。`ctx` 含 `mode`（当前模式）和 `dev`（是否 dev server；webpack/Rspack/Rsbuild 下等价于 `mode !== "production"`）。默认 dev 注入、生产构建不注入。 |
+| `version`     | `string`                      | `"latest"`                   | eruda 版本，用于生成默认 CDN 列表。传入具体版本（如 `"3.4.3"`）可锁定。提供 `cdns` 时忽略。                                                                |
+| `cdns`        | `string[]`                    | npmmirror → jsDelivr → unpkg | eruda 脚本的 CDN 地址列表。自定义列表按给定顺序使用。                                                                                                      |
+| `timeout`     | `number`                      | `3000`                       | 单个 CDN 加载超时（毫秒），超时切换下一个。                                                                                                                |
+| `idleTimeout` | `number`                      | `2000`                       | `requestIdleCallback` 的 `timeout` 参数（毫秒）。                                                                                                          |
+
+`ctx.mode` 是构建工具自身的模式，不等同于各框架特有的环境标识。例如 Rsbuild 上报的是底层 Rspack 编译模式而非 `envMode`，需要按 `envMode` 区分时请在配置函数闭包中判断（见上方 Rsbuild 示例）。Vite 和 Farm 的 `dev` 表示真实的 dev server；webpack、Rspack 和 Rsbuild 无法在这里区分 watch 构建与一次性构建，因此 `dev` 由 `mode !== "production"` 推导。
 
 默认 CDN 列表（eruda 包只发布 `eruda.js`；以下三种格式均已实测可用）。运行时通过 `Intl.DateTimeFormat` 检测时区，非中国时区（`Asia/Shanghai` 等之外）会交换前两个条目，海外用户优先尝试 jsDelivr：
 
