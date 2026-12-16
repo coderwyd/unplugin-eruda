@@ -40,6 +40,27 @@ describe('resolveOptions', () => {
     const cdns = ['https://example.com/eruda.js']
     expect(resolveOptions({ cdns }).cdns).toEqual(cdns)
   })
+
+  test('falls back to defaults for blank version, empty cdns and invalid timings', () => {
+    expect(resolveOptions({ version: '   ' }).version).toBe('latest')
+    expect(resolveOptions({ cdns: [] }).cdns).toEqual(getDefaultCdns('latest'))
+    expect(resolveOptions({ cdns: [''] }).cdns).toEqual(getDefaultCdns('latest'))
+    expect(resolveOptions({ timeout: Number.NaN, idleTimeout: -1 })).toMatchObject({
+      timeout: 3000,
+      idleTimeout: 2000,
+    })
+    expect(resolveOptions({ timeout: 0, idleTimeout: Number.POSITIVE_INFINITY })).toMatchObject({
+      timeout: 3000,
+      idleTimeout: 2000,
+    })
+  })
+
+  test('percent-encodes versions in default cdn urls', () => {
+    const [npmmirror, jsdelivr, unpkg] = getDefaultCdns('3.4.3/x?y')
+    expect(npmmirror).toContain('/eruda/3.4.3%2Fx%3Fy/files/eruda.js')
+    expect(jsdelivr).toContain('/eruda@3.4.3%2Fx%3Fy/eruda.js')
+    expect(unpkg).toContain('/eruda@3.4.3%2Fx%3Fy/eruda.js')
+  })
 })
 
 describe('getErudaScript', () => {
@@ -92,5 +113,20 @@ describe('getErudaScript', () => {
     const script = getErudaScript({ cdns: ['https://cdn.internal/eruda.js'] })
     expect(script).toContain('var cdns = ["https://cdn.internal/eruda.js"];')
     expect(script).not.toContain('jsdelivr')
+  })
+
+  test('escapes closing script tags and line separators in cdn urls', () => {
+    const script = getErudaScript({
+      cdns: ['https://cdn.internal/</script><script>alert(1)</script>\u2028\u2029'],
+    })
+    expect(script).not.toContain('</script>')
+    expect(script).toContain('\\u003c/script>')
+    expect(script).toContain('\\u2028\\u2029')
+  })
+
+  test('does not interpolate invalid timeout values verbatim', () => {
+    const script = getErudaScript({ timeout: Number.NaN, idleTimeout: -100 })
+    expect(script).toContain('}, 3000);')
+    expect(script).toContain('requestIdleCallback(fn, { timeout: 2000 })')
   })
 })

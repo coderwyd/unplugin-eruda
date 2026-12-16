@@ -19,22 +19,37 @@ export const DEFAULT_IDLE_TIMEOUT = 2_000
  *   versionless URL always serves the newest release.
  */
 export function getDefaultCdns(version: string): string[] {
+  const encoded = encodeURIComponent(version)
   return [
-    `https://registry.npmmirror.com/eruda/${version}/files/eruda.js`,
-    `https://cdn.jsdelivr.net/npm/eruda@${version}/eruda.js`,
+    `https://registry.npmmirror.com/eruda/${encoded}/files/eruda.js`,
+    `https://cdn.jsdelivr.net/npm/eruda@${encoded}/eruda.js`,
     version === 'latest'
       ? 'https://unpkg.com/eruda/eruda.js'
-      : `https://unpkg.com/eruda@${version}/eruda.js`,
+      : `https://unpkg.com/eruda@${encoded}/eruda.js`,
   ]
 }
 
+function resolvePositiveNumber(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback
+}
+
+/** Serialize a value for a `<script>` body without letting it close the tag. */
+function serializeForInlineScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
 export function resolveOptions(options: ErudaOptions = {}): ResolvedErudaOptions {
-  const version = options.version ?? DEFAULT_VERSION
+  const trimmedVersion = options.version?.trim()
+  const version = trimmedVersion || DEFAULT_VERSION
+  const customCdns = options.cdns?.filter((cdn) => typeof cdn === 'string' && cdn.length > 0)
   return {
     version,
-    cdns: options.cdns && options.cdns.length > 0 ? options.cdns : getDefaultCdns(version),
-    timeout: options.timeout ?? DEFAULT_TIMEOUT,
-    idleTimeout: options.idleTimeout ?? DEFAULT_IDLE_TIMEOUT,
+    cdns: customCdns && customCdns.length > 0 ? customCdns : getDefaultCdns(version),
+    timeout: resolvePositiveNumber(options.timeout, DEFAULT_TIMEOUT),
+    idleTimeout: resolvePositiveNumber(options.idleTimeout, DEFAULT_IDLE_TIMEOUT),
   }
 }
 
@@ -82,7 +97,7 @@ export function getErudaScript(options: ErudaOptions = {}): string {
 (function () {
   if (window.__ERUDA_INITED__) return;
   window.__ERUDA_INITED__ = true;
-  var cdns = ${JSON.stringify(cdns)};${useDefaultCdns ? timezoneReorderSnippet() : ''}
+  var cdns = ${serializeForInlineScript(cdns)};${useDefaultCdns ? timezoneReorderSnippet() : ''}
   function loadScript(src, onSuccess, onError) {
     var script = document.createElement('script');
     var done = false;
